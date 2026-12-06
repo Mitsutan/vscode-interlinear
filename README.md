@@ -6,7 +6,7 @@ A VS Code extension that translates code comments and hover documentation **enti
 
 Translation is done by [PLaMo 3 Translate](https://www.preferred.jp/en/blog/tech/plamo-3-translate-weight-release), a translation model by Preferred Networks, running on [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
-![VS Code with English translations shown in faint text to the right of Japanese comments](images/screenshot-inline-all.en.png)
+![VS Code with the first line of each English translation shown in faint text above Japanese comments](images/screenshot-inline-above.en.png)
 
 The images in this README were taken with the 8B model.
 
@@ -22,9 +22,13 @@ The images in this README were taken with the 8B model.
 
   ![The Japanese description of a function is followed by its English translation](images/screenshot-doc-hover.en.png)
 
-- **Inline translations**: Translations are always shown in faint text to the right of comments.
-  - Long translations are truncated; hover to read the full text.
-  - You can choose which comments show them. By default, they appear on line comments and single-line comments. The image at the top uses `all`, which also includes JSDoc and other multi-line blocks.
+- **Inline translations**: Translations are always shown in faint text, without hovering.
+  - By default, the first line of the translation is shown above each comment (CodeLens), as in the image at the top. Trailing comments show it to their right.
+  - Long translations are truncated. To read the full text, hover over the comment, or over the translation above it.
+  - You can also choose to show translations to the right of comments instead (`short` / `all`). The image below uses `all`, which also includes JSDoc and other multi-line blocks.
+  - If CodeLens is turned off (`editor.codeLens`), translations are shown to the right, as with `short`.
+
+  ![English translations shown in faint text to the right of Japanese comments](images/screenshot-inline-all.en.png)
 - **Prefetching and caching**: Comments visible on screen are translated in advance. Translations are saved and survive a restart of VS Code.
 - **What is not translated**: Directives (such as `eslint-disable`), license headers, commented-out code, and comments already written in the output language.
 
@@ -80,8 +84,8 @@ To translate on the remote side instead (for example, on an SSH host with a GPU)
 |---|---|---|
 | `interlinear.enabled` | `true` | Enable or disable translation |
 | `interlinear.translateDocumentation` | `true` | Also translate documentation shown in hovers |
-| `interlinear.inlineTranslation` | `short` | Which comments show translations to their right<br>`off`: none<br>`short`: line comments and single-line comments<br>`all`: also JSDoc and other multi-line blocks |
-| `interlinear.inlineMaxWidth` | `120` | Width of a line including the code and the translation to its right (full-width characters count as 2). Adjust it to the width of your editor |
+| `interlinear.inlineTranslation` | `above` | How translations are shown without hovering<br>`off`: not shown<br>`above`: the first line above each comment (to the right of trailing comments)<br>`short`: to the right of line comments and single-line comments<br>`all`: to the right of all comments, including JSDoc and other multi-line blocks |
+| `interlinear.inlineMaxWidth` | `120` | Width of a line: the code and the translation to its right, or, above a comment, the indentation and the translation (full-width characters count as 2). Adjust it to the width of your editor |
 | `interlinear.targetLanguage` | (empty) | Output language (`ja`, `en`, `zh`, `ko`, etc.). If empty, follows the VS Code display language (`ja` for Japanese, `en` otherwise) |
 | `interlinear.sourceLanguage` | (empty) | Input language. If empty, the model detects it |
 | `interlinear.form` | `plain` | Style used when translating into Japanese<br>`plain`: plain style (da / de aru)<br>`polite`: polite style (desu / masu)<br>`none`: not specified |

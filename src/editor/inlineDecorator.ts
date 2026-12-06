@@ -1,14 +1,15 @@
 /**
  * コメントの各行の右側に、訳文を薄い文字で表示する（行末ゴーストテキスト）。ソースは書き換えない。
  * 訳文は先読み（VisiblePrefetcher）が用意したキャッシュから取り、訳し終わった段落から順に表示する。
+ * どのコメントを右側に出すかは placeTranslation が決める（above では、行末コメントだけ）。
  */
 import * as vscode from 'vscode';
 import { layoutInline, type InlineLine } from '../core/inlineLayout.ts';
-import { overlapsLines, type TranslationUnit } from '../core/normalize.ts';
+import { overlapsLines } from '../core/normalize.ts';
+import { placeTranslation, type InlineMode } from '../core/placement.ts';
 import type { TranslationService } from '../translation/service.ts';
 import type { DocumentIndex } from './documentIndex.ts';
-
-export type InlineMode = 'off' | 'short' | 'all';
+import { isCodeLensEnabled } from './translationLens.ts';
 
 export interface InlineSettings {
   enabled: boolean;
@@ -21,16 +22,6 @@ const MARGIN_LINES = 20;
 const SCROLL_DELAY_MS = 50;
 const EDIT_DELAY_MS = 300;
 const TRANSLATED_DELAY_MS = 100;
-
-/**
- * short では、行コメント・行末コメントと、1行で書かれたコメントだけに出す。
- * JSDoc のような複数行のブロックまで出さないのは、タグや例と並んで行の右側が埋まり、コードが読みにくくなるため。
- */
-export function isInlineTarget(unit: TranslationUnit, mode: InlineMode): boolean {
-  if (mode === 'off' || unit.skip) return false;
-  if (mode === 'all') return true;
-  return unit.kind === 'line' || unit.kind === 'trailing' || unit.startLine === unit.endLine;
-}
 
 export class InlineDecorator implements vscode.Disposable {
   private readonly index: DocumentIndex;
@@ -97,8 +88,9 @@ export class InlineDecorator implements vscode.Disposable {
         if (s.enabled && s.mode !== 'off') {
           const units = await this.index.units(doc);
           const version = doc.version;
+          const codeLens = isCodeLensEnabled(doc);
           for (const unit of units) {
-            if (!isInlineTarget(unit, s.mode)) continue;
+            if (placeTranslation(unit, s.mode, codeLens) !== 'beside') continue;
             const visible = editor.visibleRanges.some((r) =>
               overlapsLines(unit, r.start.line - MARGIN_LINES, r.end.line + MARGIN_LINES),
             );

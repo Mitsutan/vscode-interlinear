@@ -309,6 +309,59 @@ export async function run(): Promise<void> {
       },
     ],
     [
+      'above: 行末コメント以外は、上の CodeLens に訳文の1行目を押せない文字で出し、CodeLens を切ると short と同じ表示にする',
+      async () => {
+        const lensDoc = await openTs(
+          [
+            '// Load the lens settings.', //            0
+            '/**', //                                   1
+            ' * Summary of the lens target.', //        2
+            ' * @param x - The lens value.', //         3
+            ' */', //                                   4
+            'function h(x) {}', //                      5
+            'const b = 2; // trailing lens note', //     6
+          ].join('\n'),
+        );
+        const lenses = async () =>
+          (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', lensDoc.uri)) ?? [];
+        const besides = () => Object.fromEntries(api.inlineLines(lensDoc.uri).map((l) => [l.line, l.text]));
+        assert.deepEqual(await lenses(), [], 'off のうちは出さない');
+
+        const editorConfig = () => vscode.workspace.getConfiguration('editor');
+        await setConfig('inlineTranslation', 'above');
+        try {
+          let found: vscode.CodeLens[] = [];
+          await waitFor(
+            'lens titles',
+            () => found.length === 2 && found.every((l) => l.command?.title.startsWith('[訳]')),
+            10_000,
+            async () => {
+              found = await lenses();
+            },
+          );
+          assert.deepEqual(
+            found.map((l) => [l.range.start.line, l.command?.title]),
+            [
+              [0, '[訳]Load the lens settings.'],
+              [1, '[訳]Summary of the lens target. …'],
+            ],
+          );
+          // tooltip（訳文の全体）は確かめられない。executeCodeLensProvider の結果に戻すときに、VS Code が落とすため
+          assert.ok(found.every((l) => l.command?.command === ''), '押せない（コマンドがない）');
+          await waitFor('trailing comment beside', () => besides()[6] !== undefined);
+          assert.deepEqual(besides(), { 6: '[訳]trailing lens note' }, '右側に出すのは行末コメントだけ');
+
+          await editorConfig().update('codeLens', false, vscode.ConfigurationTarget.Global);
+          await waitFor('fallback to short', () => besides()[0] !== undefined);
+          assert.deepEqual(besides(), { 0: '[訳]Load the lens settings.', 6: '[訳]trailing lens note' });
+          assert.deepEqual(await lenses(), []);
+        } finally {
+          await editorConfig().update('codeLens', undefined, vscode.ConfigurationTarget.Global);
+          await setConfig('inlineTranslation', 'off');
+        }
+      },
+    ],
+    [
       'キャッシュ削除コマンドでキャッシュが空になる',
       async () => {
         assert.ok(api.service.cache.size > 0);
@@ -575,13 +628,30 @@ export async function run(): Promise<void> {
       await sleep(500);
       await waitFor(`translations (${mode})`, () => api.service.queue.pending === 0 && api.inlineLines(uri).length > 0, 120_000);
     };
+    /** above にして、コメントの上の CodeLens がすべて訳文になるまで待つ */
+    const showAbove = async (uri: vscode.Uri) => {
+      await setConfig('inlineTranslation', 'above');
+      await sleep(500);
+      let titles: string[] = [];
+      await waitFor(
+        'translations (above)',
+        () => api.service.queue.pending === 0 && titles.length > 0 && titles.every((t) => !t.startsWith('$(')),
+        120_000,
+        async () => {
+          const lenses = (await vscode.commands.executeCommand<vscode.CodeLens[]>('vscode.executeCodeLensProvider', uri)) ?? [];
+          titles = lenses.map((l) => l.command?.title ?? '');
+        },
+      );
+    };
 
     tests.push([
-      'スクリーンショット: test/fixtures/edge-cases.ts の行末表示（見た目の確認用）',
+      'スクリーンショット: test/fixtures/edge-cases.ts の、コメントの上と右の訳文（見た目の確認用）',
       async () => {
         await setConfig('endpoint', e2eEndpoint);
         const sample = fixture('edge-cases.ts');
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sample));
+        await showAbove(sample);
+        await shoot('inline-above');
         for (const mode of ['short', 'all'] as const) {
           await showInline(sample, mode);
           await shoot(`inline-${mode}`);
@@ -602,7 +672,7 @@ export async function run(): Promise<void> {
     const translated = /Local translation|ローカル翻訳/;
 
     tests.push([
-      `スクリーンショット: README 用の行末表示とホバー（${readmeShots.map((s) => s.fixture).join('、')}）`,
+      `スクリーンショット: README 用の、コメントの上と右の訳文とホバー（${readmeShots.map((s) => s.fixture).join('、')}）`,
       async () => {
         await setConfig('endpoint', e2eEndpoint);
         // 前のテストのタブ、通知、サイドバーを写さない
@@ -638,7 +708,9 @@ export async function run(): Promise<void> {
               editor.selection = new vscode.Selection(0, 0, 0, 0);
               const lineOf = (text: string) => editor.document.getText().split('\n').findIndex((l) => l.includes(text));
 
-              // README では JSDoc にも訳文が並ぶ all を見せる（既定の short との違いは README に書く）
+              // README の冒頭では、既定の above を見せる。all は、右側に出す表示の例として README の後ろで使う
+              await showAbove(sample);
+              await shoot(`readme-inline-above${suffix}`);
               await showInline(sample, 'all');
               await shoot(`readme-inline-all${suffix}`);
               await setConfig('inlineTranslation', 'short');

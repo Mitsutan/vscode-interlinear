@@ -6,7 +6,7 @@
 
 翻訳には、Preferred Networks の翻訳特化モデル [PLaMo 3 Translate](https://www.preferred.jp/ja/blog/tech/plamo-3-translate-weight-release) を [llama.cpp](https://github.com/ggml-org/llama.cpp) で動かして使います。
 
-![コメントの右側に、訳文が薄い文字で並んでいる VS Code の画面](images/screenshot-inline-all.png)
+![コメントの上に、訳文の1行目が薄い文字で並んでいる VS Code の画面](images/screenshot-inline-above.png)
 
 この README の画像は、8B のモデルで撮影したものです。
 
@@ -22,9 +22,13 @@
 
   ![Math.random の説明の下に、その訳文が追加されている](images/screenshot-doc-hover.png)
 
-- **行末の訳文表示**: コメントの右側に、訳文を薄い文字で常に表示します。
-  - 長い訳文は省略し、全文はホバーで読めます。
-  - 表示する範囲は設定で選べます。既定では行コメントと1行のコメントに表示します。冒頭の画像は、JSDoc なども含める `all` にした場合です。
+- **訳文の常時表示**: ホバーしなくても、訳文を薄い文字で表示します。
+  - 既定では、冒頭の画像のように、コメントの上に訳文の1行目を表示します（CodeLens）。行末コメントでは右側に表示します。
+  - 長い訳文は省略します。全文は、コメントかその上の訳文にマウスを置くと読めます。
+  - 設定で、コメントの右側に表示することもできます（`short` / `all`）。下の画像は、JSDoc なども含める `all` にした場合です。
+  - CodeLens を無効にしている（`editor.codeLens`）場合は、`short` と同じく右側に表示します。
+
+  ![コメントの右側に、訳文が薄い文字で並んでいる](images/screenshot-inline-all.png)
 - **先読みとキャッシュ**: 画面に見えているコメントを先に訳しておきます。訳文は保存され、VS Code を再起動しても残ります。
 - **訳さないもの**: ディレクティブ（`eslint-disable` など）、ライセンスヘッダ、コメントアウトされたコード、すでに出力言語で書かれたコメントは訳しません。
 
@@ -76,8 +80,8 @@ llama-server -m plamo-3-translate-2b-Q4_K_M.gguf -c 8192 -np 2 --port 18080
 |---|---|---|
 | `interlinear.enabled` | `true` | 翻訳の有効・無効 |
 | `interlinear.translateDocumentation` | `true` | ホバーで出るドキュメントも翻訳する |
-| `interlinear.inlineTranslation` | `short` | コメントの右側に訳文を出す範囲<br>`off`: 出さない<br>`short`: 行コメントと1行のコメント<br>`all`: JSDoc なども含める |
-| `interlinear.inlineMaxWidth` | `120` | コードと右側の訳文を合わせた1行の表示幅（全角は2桁）。編集領域の幅に合わせます |
+| `interlinear.inlineTranslation` | `above` | ホバーしなくても訳文を表示する方法<br>`off`: 表示しない<br>`above`: コメントの上に1行目（行末コメントは右側）<br>`short`: 行コメントと1行のコメントの右側<br>`all`: JSDoc なども含めるすべてのコメントの右側 |
+| `interlinear.inlineMaxWidth` | `120` | 1行の表示幅（全角は2桁）。コードと右側の訳文を合わせた幅、コメントの上では字下げと訳文を合わせた幅です。編集領域の幅に合わせます |
 | `interlinear.targetLanguage` | （空） | 出力言語（`ja`、`en`、`zh`、`ko` など）。空なら VS Code の表示言語に合わせます（日本語なら `ja`、それ以外は `en`）。VS Code を英語で表示していて日本語に訳したい場合は `ja` を指定します |
 | `interlinear.sourceLanguage` | （空） | 入力言語。空ならモデルが判定します |
 | `interlinear.form` | `plain` | 日本語の文体<br>`plain`: 常体<br>`polite`: 敬体<br>`none`: 指定しない |
@@ -96,7 +100,7 @@ llama-server -m plamo-3-translate-2b-Q4_K_M.gguf -c 8192 -np 2 --port 18080
 
 - セットアップ（モデルの変更もここから）
 - 翻訳の有効・無効の切り替え
-- 行末表示の切り替え
+- 訳文の常時表示の切り替え
 - サーバーの再起動
 - ログの表示
 - ダウンロードしたモデルの削除

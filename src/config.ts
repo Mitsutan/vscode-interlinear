@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { defaultTargetLanguage } from './core/language.ts';
 import type { GlossaryEntry } from './core/pfml3.ts';
-import type { InlineMode } from './editor/inlineDecorator.ts';
+import type { InlineMode } from './core/placement.ts';
 import { MODELS, MODEL_SIZES, type ModelSize } from './managed/manifest.ts';
 import type { TranslatorSettings } from './translation/service.ts';
 
@@ -56,7 +56,7 @@ export function readConfig(): ExtensionConfig {
   return {
     enabled: c.get('enabled', true),
     translateDocumentation: c.get('translateDocumentation', true),
-    inlineTranslation: c.get<InlineMode>('inlineTranslation', 'short'),
+    inlineTranslation: c.get<InlineMode>('inlineTranslation', 'above'),
     inlineMaxWidth: Math.max(40, Math.floor(c.get('inlineMaxWidth', 120))),
     serverMode,
     model: (MODEL_SIZES as readonly string[]).includes(model) ? (model as ModelSize) : '2b',

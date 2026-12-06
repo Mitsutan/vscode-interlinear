@@ -25,7 +25,7 @@ The images in this README were taken with the 8B model.
 - **Inline translations**: Translations are always shown in faint text, without hovering.
   - By default, the first line of the translation is shown above each comment (CodeLens), as in the image at the top. Trailing comments show it to their right.
   - Long translations are truncated. To read the full text, hover over the comment, or over the translation above it.
-  - You can also show translations to the right of comments, as in earlier versions (`short` / `all`). The image below uses `all`, which also includes JSDoc and other multi-line blocks.
+  - You can also choose to show translations to the right of comments instead (`short` / `all`). The image below uses `all`, which also includes JSDoc and other multi-line blocks.
   - If CodeLens is turned off (`editor.codeLens`), translations are shown to the right, as with `short`.
 
   ![English translations shown in faint text to the right of Japanese comments](images/screenshot-inline-all.en.png)

@@ -119,4 +119,4 @@ export function licenseUrl(displayLanguage: string): string {
   return `https://plamo.preferredai.jp/info/plamo-community-license-${lang}`;
 }
 /** 同意を記録するときの版。ライセンスの改定日にして、どの版への同意かを分かるようにする。条件が変わったら上げて、同意を取り直す */
-export const LICENSE_CONSENT_VERSION = 'plamo-community-license-2026-11-09';
+export const LICENSE_CONSENT_VERSION = 'plamo-community-license-2026-11-17';

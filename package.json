@@ -114,15 +114,17 @@
           "type": "string",
           "enum": [
             "off",
+            "above",
             "short",
             "all"
           ],
           "enumDescriptions": [
             "%config.inlineTranslation.off%",
+            "%config.inlineTranslation.above%",
             "%config.inlineTranslation.short%",
             "%config.inlineTranslation.all%"
           ],
-          "default": "short",
+          "default": "above",
           "description": "%config.inlineTranslation%"
         },
         "interlinear.inlineMaxWidth": {

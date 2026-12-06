@@ -24,7 +24,7 @@ npm run check:manifest     # 自動管理でダウンロードするファイル
 
 ### 統合テスト
 
-VS Code（stable）をダウンロードし、モックサーバーを相手に、ホバー・先読み・行末表示・自動管理などを確かめる。
+VS Code（stable）をダウンロードし、モックサーバーを相手に、ホバー・先読み・コメントの上と右の訳文・自動管理などを確かめる。
 
 ```bash
 npm run test:integration                 # デスクトップ環境
@@ -72,7 +72,7 @@ INTERLINEAR_E2E_ENDPOINT=http://127.0.0.1:18080 bash scripts/screenshots.sh
 
 起動中の llama-server が要る。訳の質が最も高い 8B で撮る（README にもそう書いてある）。
 
-既定では英語の README の画像だけを撮る。テスト用の VS Code は英語で表示されるので、日本語の README の画像を撮り直すと、ホバーの下の「ローカル翻訳」などの拡張の表示が英語になってしまう。いまの日本語の画像は、拡張の表示が日本語だけだったとき（0.1.1）に撮ったもの。それでも撮り直すときは、`INTERLINEAR_SCREENSHOT_LANGS=en,ja` を指定する。
+既定では英語の README の画像だけを撮る。テスト用の VS Code は英語で表示されるので、日本語の README の画像を撮り直すと、ホバーの下の「ローカル翻訳」などの拡張の表示が英語になってしまう。いまの日本語の画像は、拡張の表示が日本語だけだったとき（0.1.1）に撮ったもの。ただし、コメントの上の訳文（`screenshot-inline-above.png`）は 0.3.0 で加えたので、そのときに撮った（拡張の表示が写らないので、英語の画面でも困らない）。日本語の画像を撮り直すときは、`INTERLINEAR_SCREENSHOT_LANGS=en,ja` を指定し、撮り直さない画像は `git checkout` で元に戻す。
 
 日本語の画像の名前に `.ja` を付けていないのは、公開済みの版の Marketplace のページがこの名前で画像を参照しているため。vsce は README の画像を GitHub の `HEAD` の URL に書き換えるので、名前を変えると、公開済みのページで画像が表示されなくなる。
 
@@ -91,10 +91,10 @@ INTERLINEAR_EXTENSION_PATH=/tmp/vsix/extension xvfb-run -a node test/integration
 
 | パス | 内容 |
 |---|---|
-| `src/core/` | VS Code に依存しない部分。PFML3 プロンプト、llama-server クライアント、tree-sitter による抽出、正規化、ホバーの Markdown の分割、行末表示の配置 |
+| `src/core/` | VS Code に依存しない部分。PFML3 プロンプト、llama-server クライアント、tree-sitter による抽出、正規化、ホバーの Markdown の分割、訳文を出す場所の判定、行末表示の配置、CodeLens の文字 |
 | `src/translation/` | キャッシュ（LRU と永続化）、優先度付きキュー、翻訳サービス |
 | `src/managed/` | 自動管理モード。ダウンロードするファイルの固定（manifest）、検証付きダウンロード、配置、llama-server の起動・停止 |
-| `src/editor/` | HoverProvider（コメント用・ドキュメント用）、先読み、行末表示、ステータスバー、セットアップの流れ |
+| `src/editor/` | HoverProvider（コメント用・ドキュメント用）、先読み、行末表示、コメントの上の CodeLens、ステータスバー、セットアップの流れ |
 | `src/extension.ts` | エントリポイント（設定・コマンドの登録） |
 | `src/l10n.ts` | 表示言語に合わせた文言の準備（`@vscode/l10n` に訳を渡す）と、列挙の書式 |
 | `l10n/`、`package.nls.json`、`package.nls.ja.json` | 画面の文言の日本語訳と、`package.json` の文言（下の「画面の文言」を参照） |
@@ -157,11 +157,12 @@ INTERLINEAR_EXTENSION_PATH=/tmp/vsix/extension xvfb-run -a node test/integration
 
 ## 採用しなかった表示方式
 
-拡張の API では、行と行の間に複数行の領域を差し込めない（エディタ内部の view zone は公開されていない）。そのため、訳文はホバーと行末表示（1行の装飾）で出している。
+拡張の API で行と行の間に何かを出せるのは、CodeLens（1行の文字だけ）と Comments API のスレッドだけ（エディタ内部の view zone は公開されていない）。そのため、訳文はホバーと、コメントの上の CodeLens（`above`）と、行末の装飾（`short` / `all` と、`above` での行末コメント）で出している。CodeLens はコマンド ID を空にして、押せない文字として出している。
 
 | 方式 | 採用しなかった理由 |
 |---|---|
-| Comments API（行間に展開するウィジェット） | 複数行の訳文を行間に出せるが、レビュー用の見た目（返信欄など）が残り、Comments パネルにも並ぶ。複数行のブロックは、ホバーと `all` の行末表示で読める |
+| CodeLens を押すと、訳文の全体をコメントの下に Comments API のスレッドで開く | 試作して確かめた。複数行の訳文を Markdown で行間に出せるが、VS Code はスレッドを表示するたびに Comments パネルを開くかを判断し、`comments.openView` の既定値（`firstFile`）では、セッションで初めて表示したときにパネルを開く（ターミナルなどのタブから切り替わる）。スレッドの状態では止められない。拡張の名前とアイコン、Comments パネルの一覧、行番号の横の吹き出しも出る（返信欄は `canReply = false` で消せる）。全体はホバーと CodeLens の tooltip で読める |
+| CodeLens で空けた行に、CSS を注入して訳文を押し下げる | 非公式の方法で壊れやすく、同じ行のほかの CodeLens（参照数など）と重なる。訳文を CodeLens の文字そのものにすれば、CSS は要らない |
 | 訳文入りの読み取り専用の仮想ドキュメントを横に並べる | 元のコードと行がずれるうえ、編集中の内容と同期させる仕組みが要る |
 | CSS を注入して原文を隠し、訳文を重ねる | 非公式の方法で、VS Code の更新で壊れやすい |
 

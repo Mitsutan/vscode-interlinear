@@ -12,10 +12,12 @@ import { CommentExtractor, SUPPORTED_LANGUAGE_IDS } from './core/extract.ts';
 import { CommentHoverProvider, type HoverAction } from './editor/commentHover.ts';
 import { DocHoverProvider } from './editor/docHover.ts';
 import { DocumentIndex } from './editor/documentIndex.ts';
-import { InlineDecorator, type InlineMode } from './editor/inlineDecorator.ts';
+import type { InlineMode } from './core/placement.ts';
+import { InlineDecorator } from './editor/inlineDecorator.ts';
 import { VisiblePrefetcher } from './editor/prefetch.ts';
 import { ServerController } from './editor/server.ts';
 import { StatusBar } from './editor/statusBar.ts';
+import { TranslationLensProvider } from './editor/translationLens.ts';
 import { configureL10n, formatList } from './l10n.ts';
 import { MODELS } from './managed/manifest.ts';
 import { TranslationCache } from './translation/cache.ts';
@@ -67,13 +69,18 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
         ];
   const hover = new CommentHoverProvider(index, service, () => config.enabled, errorActions);
   const docHover = new DocHoverProvider(index, service, () => config.enabled && config.translateDocumentation);
-  // 行末に訳文を出すには翻訳が要るので、先読みが無効でも行末表示が有効なら画面内を訳す
+  // コメントの上や右に訳文を出すには翻訳が要るので、先読みが無効でも、それらの表示が有効なら画面内を訳す
   const prefetcher = new VisiblePrefetcher(
     index,
     service,
     () => config.enabled && (config.prefetch || config.inlineTranslation !== 'off'),
   );
   const inline = new InlineDecorator(index, service, () => ({
+    enabled: config.enabled,
+    mode: config.inlineTranslation,
+    maxWidth: config.inlineMaxWidth,
+  }));
+  const lens = new TranslationLensProvider(index, service, () => ({
     enabled: config.enabled,
     mode: config.inlineTranslation,
     maxWidth: config.inlineMaxWidth,
@@ -102,6 +109,7 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     await server.refreshSetupState(next);
     prefetcher.schedule();
     inline.schedule(0);
+    lens.refresh();
     status.update();
   };
   void (async () => {
@@ -114,10 +122,15 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     index,
     prefetcher,
     inline,
+    lens,
     status,
     vscode.languages.registerHoverProvider(
       SUPPORTED_LANGUAGE_IDS.map((language) => ({ language })),
       hover,
+    ),
+    vscode.languages.registerCodeLensProvider(
+      SUPPORTED_LANGUAGE_IDS.map((language) => ({ language })),
+      lens,
     ),
     // 言語を指定したセレクタにしないのは、TypeScript などと同じ一致度になり、後から登録したこちらが先に並ぶため。
     // そうなると訳文が元のドキュメントの上に後から差し込まれ、読んでいる原文が下にずれる。
@@ -130,6 +143,11 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
     vscode.workspace.onDidGrantWorkspaceTrust(() => applyConfig()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration(SECTION)) void applyConfig();
+      // CodeLens を切ると、above の訳文を右側に出し直す
+      if (e.affectsConfiguration('editor.codeLens')) {
+        inline.schedule(0);
+        lens.refresh();
+      }
     }),
     vscode.commands.registerCommand('interlinear.setup', async () => {
       if (await server.runSetup(config)) {
@@ -161,9 +179,9 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
       );
     }),
     vscode.commands.registerCommand('interlinear.toggleInline', async () => {
-      // オフから戻すときは、直前に使っていた範囲（short / all）に戻す
+      // オフから戻すときは、直前に使っていた表示（above / short / all）に戻す
       const current = config.inlineTranslation;
-      const next: InlineMode = current === 'off' ? context.globalState.get<InlineMode>('lastInlineMode', 'short') : 'off';
+      const next: InlineMode = current === 'off' ? context.globalState.get<InlineMode>('lastInlineMode', 'above') : 'off';
       if (current !== 'off') await context.globalState.update('lastInlineMode', current);
       await vscode.workspace.getConfiguration(SECTION).update('inlineTranslation', next, vscode.ConfigurationTarget.Global);
     }),
@@ -200,8 +218,8 @@ export function activate(context: vscode.ExtensionContext): ExtensionApi {
         {
           label:
             config.inlineTranslation === 'off'
-              ? `$(eye) ${vscode.l10n.t('Show Translations Beside Comments')}`
-              : `$(eye-closed) ${vscode.l10n.t('Hide Translations Beside Comments')}`,
+              ? `$(eye) ${vscode.l10n.t('Show Translations Without Hovering')}`
+              : `$(eye-closed) ${vscode.l10n.t('Show Translations Only on Hover')}`,
           command: 'interlinear.toggleInline',
         },
         ...(managed
